@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AetherGrade | Academic Management</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, query, orderBy, serverTimestamp, updateDoc, deleteDoc, arrayUnion, where } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB1HcIvhGSP-9GXYsLDnaf8X4QMPAeKQkM",
+      authDomain: "aethergrade-ec0d5.firebaseapp.com",
+      projectId: "aethergrade-ec0d5",
+      storageBucket: "aethergrade-ec0d5.firebasestorage.app",
+      messagingSenderId: "459296016740",
+      appId: "1:459296016740:web:903a26eda6f1283b739271",
+      measurementId: "G-BX1RG8QW3E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    window.firebaseAuth = getAuth(app);
+    window.firebaseDb = getFirestore(app);
+    window.firebaseModules = {
+      createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+      onAuthStateChanged, updateProfile,
+      doc, setDoc, getDoc, collection, addDoc, getDocs, query, orderBy,
+      serverTimestamp, updateDoc, deleteDoc, arrayUnion, where
+    };
+    console.log("Firebase ready");
+  </script>
+</head>
+<body>
+  <!-- AUTH -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">A</div>
+        <div><h1>AetherGrade</h1><p>Academic Performance & Classroom Management</p></div>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Login</button>
+        <button class="auth-tab" data-tab="register">Register</button>
+      </div>
+      <form id="login-form" class="auth-form active">
+        <div class="field"><label>Email</label><input type="email" id="login-email" required></div>
+        <div class="field"><label>Password</label><input type="password" id="login-password" required></div>
+        <button type="submit" class="btn-primary full">Login</button>
+        <p class="auth-msg" id="login-msg"></p>
+      </form>
+      <form id="register-form" class="auth-form">
+        <div class="field"><label>Full Name</label><input type="text" id="reg-name" required></div>
+        <div class="field"><label>Email</label><input type="email" id="reg-email" required></div>
+        <div class="field"><label>Password</label><input type="password" id="reg-password" required minlength="6"></div>
+        <div class="field">
+          <label>Role</label>
+          <select id="reg-role" required>
+            <option value="">Select role</option>
+            <option value="teacher">Teacher</option>
+            <option value="student">Student</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary full">Create Account</button>
+        <p class="auth-msg" id="register-msg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- JOIN CLASS -->
+  <div id="join-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">A</div>
+        <div><h1>Join Classroom</h1><p>Enter the invitation code from your teacher</p></div>
+      </div>
+      <div class="field">
+        <label>Invitation Code</label>
+        <input type="text" id="join-code" placeholder="e.g. K8P2X9" style="text-transform:uppercase">
+      </div>
+      <button class="btn-primary full" id="btn-join-class" style="margin-top:12px">Join Class</button>
+      <p class="auth-msg" id="join-msg"></p>
+      <button class="btn-ghost full" id="btn-logout-join" style="margin-top:10px">Logout</button>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-mark">A</span>
+        <span><strong>AetherGrade</strong><small>Academic Management</small></span>
+      </div>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="main-nav">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span> Dashboard</button>
+        <button class="nav-item" data-page="classroom"><span class="nav-icon">▤</span> Classroom</button>
+        <button class="nav-item teacher-only" data-page="students"><span class="nav-icon">♙</span> Students</button>
+        <button class="nav-item" data-page="grades"><span class="nav-icon">▥</span> Gradebook</button>
+        <button class="nav-item" data-page="classwork"><span class="nav-icon">📋</span> Classwork</button>
+        <button class="nav-item" data-page="announcements"><span class="nav-icon">📢</span> Announcements</button>
+        <button class="nav-item" data-page="activity"><span class="nav-icon">🔔</span> Activity</button>
+        <button class="nav-item teacher-only" data-page="reports"><span class="nav-icon">▧</span> Reports</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="workspace-label">PREFERENCES</div>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span> Settings</button>
+        <button class="nav-item" id="theme-toggle"><span class="nav-icon">◐</span> <span id="theme-label">Dark Mode</span></button>
+        <div class="profile">
+          <div class="avatar" id="user-avatar">?</div>
+          <div class="profile-copy">
+            <strong id="user-name">User</strong>
+            <small id="user-role">Role</small>
+          </div>
+        </div>
+        <button class="btn-logout" id="logout-btn">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu">☰</button>
+        <div class="breadcrumb">Workspace <span>/</span> <strong id="pageCrumb">Dashboard</strong></div>
+        <div class="topbar-right"><span class="role-badge" id="role-badge">—</span></div>
+      </header>
+
+      <section class="page-content">
+        <!-- DASHBOARD -->
+        <div class="page" id="page-dashboard">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow" id="todayLabel">TODAY</p>
+              <h1 id="welcome-title">Welcome back</h1>
+              <p class="subheading">Here's an overview of BSIT 1D.</p>
+            </div>
+          </div>
+          <div class="motivation-card">
+            <div class="motivation-label">Daily Motivation</div>
+            <p id="motivation-text">"Success is the sum of small efforts repeated day in and day out."</p>
+          </div>
+          <section class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-top"><span>Students</span><span class="stat-icon blue">♙</span></div>
+              <div class="stat-value" id="stat-students">0</div>
+              <div class="stat-note">In BSIT 1D</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Class Average</span><span class="stat-icon green">％</span></div>
+              <div class="stat-value" id="stat-average">—</div>
+              <div class="stat-note">Current records</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Classwork</span><span class="stat-icon purple">📋</span></div>
+              <div class="stat-value" id="stat-classwork">0</div>
+              <div class="stat-note">Posted</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>Announcements</span><span class="stat-icon amber">📢</span></div>
+              <div class="stat-value" id="stat-announcements">0</div>
+              <div class="stat-note">Active</div>
+            </article>
+          </section>
+          <div class="content-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Classroom</h2><p>BSIT 1D</p></div></div>
+              <div class="classroom-banner">
+                <div class="classroom-symbol">1D</div>
+                <div>
+                  <span class="class-tag">ACTIVE CLASSROOM</span>
+                  <h3>BSIT 1D</h3>
+                  <p>Bachelor of Science in Information Technology · First Year</p>
+                </div>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Recent Activity</h2></div></div>
+              <div id="dashboard-activity"><p class="empty-text">No recent activity.</p></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- CLASSROOM -->
+        <div class="page hidden" id="page-classroom">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">CLASSROOM</p>
+              <h1>BSIT 1D</h1>
+              <p class="subheading">Classroom details and invitation code.</p>
+            </div>
+          </div>
+          <div class="content-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Classroom Information</h2></div></div>
+              <div class="info-list">
+                <div class="info-row"><span>Class Name</span><strong>BSIT 1D</strong></div>
+                <div class="info-row"><span>Program</span><strong>BS Information Technology</strong></div>
+                <div class="info-row"><span>Year Level</span><strong>First Year</strong></div>
+                <div class="info-row"><span>Total Students</span><strong id="class-student-count">0</strong></div>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Invitation Code</h2><p>Students use this to join</p></div></div>
+              <div class="invite-box">
+                <div class="invite-code" id="invite-code">K8P2X9</div>
+                <button class="btn-primary" id="btn-copy-code" style="margin-top:10px">Copy Code</button>
+                <p class="invite-note" style="margin-top:10px">Share this code with your students.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- STUDENTS -->
+        <div class="page hidden" id="page-students">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">STUDENTS</p>
+              <h1>Class Members</h1>
+              <p class="subheading">Manage students in BSIT 1D.</p>
+            </div>
+            <button class="primary-button teacher-only" id="btn-add-student">＋ Add Student</button>
+          </div>
+
+          <article class="panel teacher-only hidden" id="student-form-panel">
+            <div class="panel-heading"><div><h2 id="student-form-title">Add Student</h2></div></div>
+            <form id="student-form">
+              <input type="hidden" id="student-edit-id">
+              <div class="form-row">
+                <div class="field"><label>Student ID</label><input type="text" id="student-id" placeholder="e.g. 2024-0001" required></div>
+                <div class="field"><label>Full Name</label><input type="text" id="student-name" placeholder="Full name" required></div>
+              </div>
+              <div class="form-row">
+                <div class="field"><label>Email (optional)</label><input type="email" id="student-email" placeholder="student@email.com"></div>
+                <div class="field"><label>Status</label>
+                  <select id="student-status">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Save Student</button>
+                <button type="button" class="btn-ghost" id="btn-cancel-student">Cancel</button>
+              </div>
+              <p class="form-msg" id="student-msg"></p>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div><h2>Student List</h2></div>
+              <input type="text" class="search-input" id="student-search" placeholder="Search by name or ID...">
+            </div>
+            <div id="students-list"><p class="empty-text">No students yet. Click “Add Student”.</p></div>
+          </article>
+        </div>
+
+        <!-- GRADEBOOK -->
+        <div class="page hidden" id="page-grades">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">GRADEBOOK</p>
+              <h1>Gradebook</h1>
+              <p class="subheading">Manage academic records for BSIT 1D.</p>
+            </div>
+            <button class="primary-button teacher-only" id="btn-add-grade">＋ Add Grade</button>
+          </div>
+
+          <article class="panel teacher-only hidden" id="grade-form-panel">
+            <div class="panel-heading"><div><h2>Add / Edit Grade</h2></div></div>
+            <form id="grade-form">
+              <input type="hidden" id="grade-edit-id">
+              <div class="form-row">
+                <div class="field">
+                  <label>Student</label>
+                  <select id="grade-student" required></select>
+                </div>
+                <div class="field">
+                  <label>Subject</label>
+                  <input type="text" id="grade-subject" list="subject-list" placeholder="e.g. Programming 1" required>
+                  <datalist id="subject-list"></datalist>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label>Term / Period</label>
+                  <select id="grade-term">
+                    <option value="Prelim">Prelim</option>
+                    <option value="Midterm">Midterm</option>
+                    <option value="Semi-Final">Semi-Final</option>
+                    <option value="Final">Final</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Score (0–100)</label>
+                  <input type="number" id="grade-score" min="0" max="100" step="0.1" required>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Save Grade</button>
+                <button type="button" class="btn-ghost" id="btn-cancel-grade">Cancel</button>
+              </div>
+              <p class="form-msg" id="grade-msg"></p>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div><h2>Grade Records</h2></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <select id="filter-term">
+                  <option value="">All Terms</option>
+                  <option value="Prelim">Prelim</option>
+                  <option value="Midterm">Midterm</option>
+                  <option value="Semi-Final">Semi-Final</option>
+                  <option value="Final">Final</option>
+                </select>
+                <input type="text" class="search-input" id="grade-search" placeholder="Search student or subject...">
+              </div>
+            </div>
+            <div id="grades-list"><p class="empty-text">No grades recorded yet.</p></div>
+          </article>
+        </div>
+
+        <!-- CLASSWORK -->
+        <div class="page hidden" id="page-classwork">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">CLASSWORK</p>
+              <h1>Classwork</h1>
+              <p class="subheading">Outputs, projects, activities, and assignments.</p>
+            </div>
+            <button class="primary-button teacher-only" id="btn-new-classwork">＋ New Classwork</button>
+          </div>
+          <article class="panel teacher-only hidden" id="classwork-form-panel">
+            <div class="panel-heading"><div><h2>Create Classwork</h2></div></div>
+            <form id="classwork-form">
+              <div class="form-row">
+                <div class="field"><label>Title</label><input type="text" id="cw-title" required></div>
+                <div class="field"><label>Type of Work</label><input type="text" id="cw-type" placeholder="Project, Activity, Assignment..." required></div>
+              </div>
+              <div class="field"><label>Instructions</label><textarea id="cw-desc" rows="3" required></textarea></div>
+              <div class="field"><label>Due Date (optional)</label><input type="date" id="cw-due"></div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Post Classwork</button>
+                <button type="button" class="btn-ghost" id="btn-cancel-cw">Cancel</button>
+              </div>
+              <p class="form-msg" id="cw-msg"></p>
+            </form>
+          </article>
+          <div id="classwork-list"></div>
+        </div>
+
+        <!-- ANNOUNCEMENTS -->
+        <div class="page hidden" id="page-announcements">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">ANNOUNCEMENTS</p>
+              <h1>Announcements</h1>
+              <p class="subheading">Class announcements and notices.</p>
+            </div>
+            <button class="primary-button teacher-only" id="btn-new-announcement">＋ New Announcement</button>
+          </div>
+          <article class="panel teacher-only hidden" id="announcement-form-panel">
+            <div class="panel-heading"><div><h2>Create Announcement</h2></div></div>
+            <form id="announcement-form">
+              <div class="field"><label>Title</label><input type="text" id="ann-title" required></div>
+              <div class="field"><label>Message</label><textarea id="ann-message" rows="3" required></textarea></div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Post Announcement</button>
+                <button type="button" class="btn-ghost" id="btn-cancel-ann">Cancel</button>
+              </div>
+              <p class="form-msg" id="ann-msg"></p>
+            </form>
+          </article>
+          <div id="announcements-list"></div>
+        </div>
+
+        <!-- ACTIVITY -->
+        <div class="page hidden" id="page-activity">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">ACTIVITY</p>
+              <h1>Activity & Notifications</h1>
+              <p class="subheading">Updates, classwork, and announcements.</p>
+            </div>
+          </div>
+          <div id="activity-list"><p class="empty-text">No recent activity.</p></div>
+        </div>
+
+        <!-- REPORTS -->
+        <div class="page hidden" id="page-reports">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">REPORTS</p>
+              <h1>Class Reports</h1>
+              <p class="subheading">Performance summaries.</p>
+            </div>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Class Standing</h2></div></div>
+            <div id="report-content"><p class="empty-text">Add grades first to generate reports.</p></div>
+          </article>
+        </div>
+
+        <!-- SETTINGS -->
+        <div class="page hidden" id="page-settings">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">SETTINGS</p>
+              <h1>Preferences</h1>
+              <p class="subheading">Account information.</p>
+            </div>
+          </div>
+          <article class="panel">
+            <div class="info-list">
+              <div class="info-row"><span>Name</span><strong id="settings-name">—</strong></div>
+              <div class="info-row"><span>Email</span><strong id="settings-email">—</strong></div>
+              <div class="info-row"><span>Role</span><strong id="settings-role">—</strong></div>
+              <div class="info-row"><span>Classroom</span><strong>BSIT 1D</strong></div>
+            </div>
+          </article>
+        </div>
+
+        <footer class="footer">AetherGrade · Academic Performance & Classroom Management System</footer>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="script.js"></script>
+</body>
+</html>
